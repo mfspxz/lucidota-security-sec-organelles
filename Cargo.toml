@@ -1,0 +1,13 @@
+[package]
+name = "sec-organelles"
+version = "0.1.0"
+edition = "2021"
+description = "sec-013: security as organelles — seal/verify organelles on the org-002 host"
+
+[dependencies]
+cute-e2ee = { path = "../cute-e2ee" }
+provenance = { path = "../provenance" }
+organelle-manifest = { path = "../../organelles/crates/organelle-manifest" }
+organelle-host = { path = "../../organelles/crates/organelle-host" }
+serde_json = "1"
+base64 = "0.22"
