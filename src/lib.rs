@@ -258,6 +258,45 @@ mod tests {
         validate_all().expect("manifests must validate");
     }
 
+    fn static_manifest(name: &str) -> Value {
+        let txt = std::fs::read_to_string(format!("organelles/{name}.manifest.json"))
+            .expect("static manifest file must exist");
+        serde_json::from_str(&txt).expect("manifest JSON parses")
+    }
+
+    #[test]
+    fn static_manifests_validate_and_match_rust() {
+        for (name, codon, m) in [
+            ("seal", "sl", seal_organelle().manifest()),
+            ("verify", "vf", verify_organelle().manifest()),
+        ] {
+            let v = static_manifest(name);
+            let parsed = validate_manifest_json(&v).expect("static manifest must validate");
+            assert_eq!(parsed.name, name);
+            assert_eq!(parsed.codon, codon);
+            let from_rust = serde_json::to_value(&m).unwrap();
+            assert_eq!(
+                from_rust, v,
+                "Rust manifest() and organelles/{name}.manifest.json must agree"
+            );
+        }
+    }
+
+    #[test]
+    fn receipt_chain_verifies() {
+        let (h, ctx) = host();
+        let kg = h.call(&ctx, "sl", "keygen", serde_json::json!({})).unwrap();
+        h.call(
+            &ctx,
+            "vf",
+            "verify_seal",
+            serde_json::json!({"secret_key_b64": kg["secret_key_b64"], "sealed_b64": "!!!"}),
+        )
+        .unwrap();
+        let n = h.verify_chain().expect("receipt chain must verify");
+        assert!(n >= 4, "2 registers + 2 calls = >=4 receipts, got {n}");
+    }
+
     #[test]
     fn manifest_authority_is_readonly() {
         for m in [seal_organelle().manifest(), verify_organelle().manifest()] {
