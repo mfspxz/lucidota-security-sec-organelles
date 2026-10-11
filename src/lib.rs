@@ -290,7 +290,7 @@ mod tests {
             &ctx,
             "vf",
             "verify_seal",
-            serde_json::json!({"secret_key_b64": kg["secret_key_b64"], "sealed_b64": "!!!"}),
+            serde_json::json!({"secret_key_b64": kg.output["secret_key_b64"], "sealed_b64": "!!!"}),
         )
         .unwrap();
         let n = h.verify_chain().expect("receipt chain must verify");
@@ -309,8 +309,8 @@ mod tests {
     fn host_roundtrip_seal_box() {
         let (h, ctx) = host();
         let kg = h.call(&ctx, "sl", "keygen", serde_json::json!({})).unwrap();
-        let pk = kg["public_key_b64"].as_str().unwrap();
-        let sk = kg["secret_key_b64"].as_str().unwrap();
+        let pk = kg.output["public_key_b64"].as_str().unwrap();
+        let sk = kg.output["secret_key_b64"].as_str().unwrap();
         let pt_b64 = BASE64_STANDARD.encode(b"organelle mail");
         let sealed = h
             .call(
@@ -325,10 +325,10 @@ mod tests {
                 &ctx,
                 "sl",
                 "open_box",
-                serde_json::json!({"secret_key_b64": sk, "sealed_b64": sealed["sealed_b64"]}),
+                serde_json::json!({"secret_key_b64": sk, "sealed_b64": sealed.output["sealed_b64"]}),
             )
             .unwrap();
-        assert_eq!(opened["plaintext_b64"], serde_json::json!(pt_b64));
+        assert_eq!(opened.output["plaintext_b64"], serde_json::json!(pt_b64));
     }
 
     #[test]
@@ -342,7 +342,7 @@ mod tests {
                 "sl",
                 "seal_box",
                 serde_json::json!({
-                    "recipient_pub_b64": a["public_key_b64"],
+                    "recipient_pub_b64": a.output["public_key_b64"],
                     "plaintext_b64": BASE64_STANDARD.encode(b"x"),
                 }),
             )
@@ -352,7 +352,7 @@ mod tests {
                 &ctx,
                 "sl",
                 "open_box",
-                serde_json::json!({"secret_key_b64": b["secret_key_b64"], "sealed_b64": sealed["sealed_b64"]}),
+                serde_json::json!({"secret_key_b64": b.output["secret_key_b64"], "sealed_b64": sealed.output["sealed_b64"]}),
             )
             .unwrap_err();
         assert_eq!(err.verdict, organelle_host::CallVerdict::Failed);
@@ -376,10 +376,10 @@ mod tests {
                 &ctx,
                 "sl",
                 "secretbox_open",
-                serde_json::json!({"key_b64": key_b64, "sealed_b64": sealed["sealed_b64"]}),
+                serde_json::json!({"key_b64": key_b64, "sealed_b64": sealed.output["sealed_b64"]}),
             )
             .unwrap();
-        assert_eq!(opened["plaintext_b64"], serde_json::json!(pt_b64));
+        assert_eq!(opened.output["plaintext_b64"], serde_json::json!(pt_b64));
     }
 
     #[test]
@@ -391,10 +391,10 @@ mod tests {
                 &ctx,
                 "sl",
                 "fingerprint",
-                serde_json::json!({"public_key_b64": kg["public_key_b64"]}),
+                serde_json::json!({"public_key_b64": kg.output["public_key_b64"]}),
             )
             .unwrap();
-        assert_eq!(fp["fingerprint"], kg["fingerprint"]);
+        assert_eq!(fp.output["fingerprint"], kg.output["fingerprint"]);
     }
 
     #[test]
@@ -407,7 +407,7 @@ mod tests {
                 "sl",
                 "seal_box",
                 serde_json::json!({
-                    "recipient_pub_b64": kg["public_key_b64"],
+                    "recipient_pub_b64": kg.output["public_key_b64"],
                     "plaintext_b64": BASE64_STANDARD.encode(b"v"),
                 }),
             )
@@ -417,12 +417,12 @@ mod tests {
                 &ctx,
                 "vf",
                 "verify_seal",
-                serde_json::json!({"secret_key_b64": kg["secret_key_b64"], "sealed_b64": sealed["sealed_b64"]}),
+                serde_json::json!({"secret_key_b64": kg.output["secret_key_b64"], "sealed_b64": sealed.output["sealed_b64"]}),
             )
             .unwrap();
-        assert_eq!(good["valid"], serde_json::json!(true));
+        assert_eq!(good.output["valid"], serde_json::json!(true));
         // tampered
-        let mut bad_bytes = BASE64_STANDARD.decode(sealed["sealed_b64"].as_str().unwrap()).unwrap();
+        let mut bad_bytes = BASE64_STANDARD.decode(sealed.output["sealed_b64"].as_str().unwrap()).unwrap();
         let last = bad_bytes.len() - 1;
         bad_bytes[last] ^= 1;
         let bad = h
@@ -430,16 +430,16 @@ mod tests {
                 &ctx,
                 "vf",
                 "verify_seal",
-                serde_json::json!({"secret_key_b64": kg["secret_key_b64"], "sealed_b64": BASE64_STANDARD.encode(&bad_bytes)}),
+                serde_json::json!({"secret_key_b64": kg.output["secret_key_b64"], "sealed_b64": BASE64_STANDARD.encode(&bad_bytes)}),
             )
             .unwrap();
-        assert_eq!(bad["valid"], serde_json::json!(false));
+        assert_eq!(bad.output["valid"], serde_json::json!(false));
         // malformed-but-schema-valid input -> valid:false, not an error
         // (schema-invalid input is rejected by the host before handle runs)
         let garbage = h
             .call(&ctx, "vf", "verify_seal", serde_json::json!({"secret_key_b64": "!!!", "sealed_b64": "!!!"}))
             .unwrap();
-        assert_eq!(garbage["valid"], serde_json::json!(false));
+        assert_eq!(garbage.output["valid"], serde_json::json!(false));
     }
 
     #[test]
@@ -450,11 +450,11 @@ mod tests {
         let good = h
             .call(&ctx, "vf", "verify_provenance", serde_json::json!({"chain_json": c.to_json()}))
             .unwrap();
-        assert_eq!(good["valid"], serde_json::json!(true));
+        assert_eq!(good.output["valid"], serde_json::json!(true));
         let bad = h
             .call(&ctx, "vf", "verify_provenance", serde_json::json!({"chain_json": "[1,2"}))
             .unwrap();
-        assert_eq!(bad["valid"], serde_json::json!(false));
+        assert_eq!(bad.output["valid"], serde_json::json!(false));
     }
 
     #[test]
