@@ -446,7 +446,7 @@ mod tests {
     fn verify_provenance_chain() {
         let (h, ctx) = host();
         let mut c = provenance::Chain::new();
-        c.record("a", "created", "x", &cute_e2ee::hash_hex(b"x"), &[]);
+        c.record("a", "created", "x", &cute_e2ee::hash_hex(b"x"), &[]).unwrap();
         let good = h
             .call(&ctx, "vf", "verify_provenance", serde_json::json!({"chain_json": c.to_json()}))
             .unwrap();
